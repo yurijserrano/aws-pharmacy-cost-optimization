@@ -1,0 +1,162 @@
+# Relatório de Implementação de Serviços AWS
+
+**Otimização de Custos em Operações do Varejo Farmacêutico**
+
+| Data de início | Empresa fictícia | Responsável pelo projeto | Versão do documento |
+| --- | --- | --- | --- |
+| 2026-12-21 | Umbrella Corporation | Yuri Serrano | 1.0.0 |
+
+[English](implementation-report.md) · [Modelo de custos](appendices/cost-model.pt-BR.md) · [Projeto](../README.pt-BR.md)
+
+> Proposta educacional para o desafio da DIO. O nome Umbrella Corporation é uma referência fictícia a Resident Evil, da Capcom. A rede de farmácias e suas operações foram inventadas sem vínculo com a história da franquia. Não há afiliação com a Capcom ou a AWS. Não houve implantação, uso de dados de clientes ou faturas, nem medição de economia.
+
+## 1. Resumo executivo
+
+Recomenda-se autorizar um piloto apenas se a rede puder isolar o processamento em segundo plano das vendas no caixa e as consultas documentais dos fluxos clínicos. No cenário-base, reduzir a capacidade de quatro servidores e mudar a classe de metade de um acervo fechado diminuiria o custo mensal de USD 2450.68 para USD 1935.76, já incluído o trabalho de revisão. A economia seria de USD 514.92 ao mês (21.01%) e USD 4568.53 no primeiro ano completo, descontada a implantação.
+
+## 2. Introdução
+
+A decisão é como gastar menos mantendo o estoque atualizado e as lojas em condições de vender. A proposta usa a alocação de custos para localizar gastos, métricas de desempenho para testar a capacidade e o histórico de acesso para escolher a classe de armazenamento. A área financeira verificaria o resultado de cada mudança sob demanda comparável.
+
+## 3. Contexto empresarial
+
+Considere 80 farmácias brasileiras e um centro de distribuição. As lojas registram vendas em um sistema transacional dedicado. Uma fila persistente alimenta servidores separados que conciliam estoques, sincronizam unidades, preparam pedidos de reposição e exportam relatórios administrativos. Há picos após promoções e no fechamento mensal. Atrasos podem direcionar mercadorias à loja errada mesmo com os caixas disponíveis.
+
+Uma segunda carga reúne lotes fechados de movimentações históricas de estoque e relatórios de conciliação com fornecedores. A equipe consulta esses registros em auditorias ocasionais. Receitas, registros de vendas em uso e cópias de recuperação mantêm seus fluxos atuais. A empresa admite novas tentativas nas consultas históricas, mas exige acesso oportuno aos registros operacionais.
+
+## 4. Definição do problema
+
+Máquinas idênticas operam continuamente apesar da demanda desigual entre filas. Todos os documentos recebem o mesmo tratamento, independentemente da frequência de acesso. A fatura agregada dificulta identificar qual equipe pode agir com segurança. É preciso testar se servidores menores ainda dariam vazão às filas nos picos e avaliar se as tarifas de recuperação e a menor disponibilidade do armazenamento são aceitáveis em cada partição.
+
+## 5. Escopo e premissas
+
+Todos os dados operacionais, limites e custos de trabalho são premissas de planejamento. Os preços públicos estão documentados no anexo.
+
+- **Local e cobrança.** South America (São Paulo), `sa-east-1`, próxima dos usuários previstos. Preços de tabela em USD consultados em 2026-12-21. Sem descontos, impostos ou conversão cambial. O escopo inclui apenas os itens abaixo e o trabalho adicional.
+- **Computação.** Oito instâncias Linux On-Demand `m5.xlarge` independentes e sem estado local, em pares distribuídos entre duas zonas de disponibilidade, com 730 horas cada por mês médio. Para quatro candidatas, estima-se que, no pico, cada instância use 15% de CPU no percentil 95 e 2.5 GiB de memória. Se a carga dobrar na zona sobrevivente e o consumo variar linearmente, o servidor menor usaria cerca de 60% de CPU e 5 GiB. Só o teste pode confirmar essa hipótese. As demais instâncias podem ter maior demanda. O monitoramento existente cobre memória, disco, rede, idade das mensagens e erros da aplicação.
+- **Armazenamento.** Quatro partições dedicadas de 4096 GB em S3 Standard com prefixos separados, objetos de 8 MiB e idade superior a 90 dias. Supõe-se retenção autorizada durante toda a projeção de 36 meses. Os registros de acesso existentes permitem atribuir 153600 GETs integrais/mês. Não há entrada contínua nesse conjunto.
+- **Continuidade.** Preservar disponibilidade mensal dos caixas de pelo menos 99.95% e tempo de atualização de estoque de até 5 minutos no percentil 95. Manter as políticas de backup e os objetivos de recuperação dos dados operacionais de 2 horas para restabelecimento e 15 minutos de perda máxima de dados. Consultas históricas admitem novas tentativas em até um dia útil.
+
+## 6. Custo atual de referência
+
+| Fator mensal | Quantidade | USD/mês |
+| --- | ---: | ---: |
+| Capacidade dos servidores | 5840 horas de instância | 1787.04 |
+| S3 Standard | 16384 GB | 663.55 |
+| GET Standard | 153600 | 0.09 |
+| **Total** | | **2450.68** |
+
+A soma mensal antes do arredondamento resulta em USD 29408.14 por ano. A computação responde por cerca de 73% da base selecionada, por isso a capacidade dos servidores deve ser validada primeiro. Esse recorte exclui caixas, bancos de dados, discos, infraestrutura de recuperação e outros custos constantes. Seu percentual de redução não pode ser aplicado à fatura AWS inteira.
+
+## 7. Seleção dos serviços AWS
+
+| Serviço selecionado | Decisão apoiada | Prazo, esforço e contrapartida |
+| --- | --- | --- |
+| AWS Cost Explorer | Quem responde pelo gasto e o que mudou? | Consulta rápida com etiquetas válidas. O atraso dos dados impede controle em tempo real. |
+| AWS Compute Optimizer | Quais servidores justificam testar um tamanho menor? | Métricas existentes agilizam a análise. Reproduzir picos e testar falhas exige trabalho de engenharia. |
+| Amazon S3 | Quais lotes podem mudar de classe? | Uma regra de Lifecycle restrita é simples de aplicar. Antes, é preciso revisar elegibilidade e leituras. |
+
+**Alternativas avaliadas.** AWS Budgets poderia avisar os responsáveis sobre excessos, mas um limite isolado não explicaria a composição do consumo. Savings Plans poderia reduzir tarifas elegíveis ao custo de um compromisso de gasto antes de conhecer a demanda. Reavaliar após o redimensionamento. No S3, vale comparar Intelligent-Tiering quando o acesso é incerto, pois automatiza a escolha de classe mediante tarifa de monitoramento. A previsibilidade dos lotes fechados favorece uma regra explícita. Evitar armazenamento em zona única e arquivos de acesso assíncrono pelas exigências de recuperação e consulta.
+
+## 8. Descrição do Projeto e Plano de Implementação
+
+Avançar em sequência. As semanas sugeridas pressupõem telemetria e aprovações existentes. Estender a observação até cobrir uma promoção representativa e um fechamento mensal se faltar algum deles.
+
+### Etapa 1 — Alocar gastos · semana 1
+
+- **Nome da ferramenta** — AWS Cost Explorer.
+- **Foco da ferramenta** — Estabelecer uma base de custos atribuível e detectar desvios.
+- **Descrição do caso de uso** — Separar o processamento de estoque do acervo documental para evitar que o tráfego das lojas ou backups fora do escopo inflem a economia atribuída.
+
+A área financeira obteria acesso ao faturamento, confirmaria a aprovação antes de habilitar o Cost Explorer, cuja ativação é irreversível, e ativaria as etiquetas de alocação `Workload`, `Environment` e `Owner` para instâncias e buckets dedicados. Prever até 24 horas para as chaves aparecerem e outras 24 para ativação. Verificar a cobertura no consumo faturado. Conciliar períodos anteriores com o inventário quando faltar histórico de etiquetas.
+
+Filtrar custos diários sem combinação de tarifas entre contas (*Unblended cost*) por região, serviço e tipo de uso nos últimos três meses fechados. Comparar separadamente horas de instância, GB-mês e solicitações. Usar registros da aplicação para leituras por prefixo, pois as etiquetas do bucket não fornecem essa divisão. Resolver gastos sem atribuição antes da aprovação. Pode haver atraso superior a 24 horas no faturamento. O console padrão tem custo adicional de USD 0. Evitar detalhamento horário e a API da visão principal a USD 0.01 por solicitação paginada. Atribuir USD 0 de economia a esta etapa.
+
+### Etapa 2 — Testar capacidade · semanas 2–3
+
+- **Nome da ferramenta** — AWS Compute Optimizer.
+- **Foco da ferramenta** — Avaliar o risco de desempenho das recomendações e validar o tamanho dos servidores.
+- **Descrição do caso de uso** — Testar se a conciliação de estoque termina em máquinas menores mesmo com outro servidor indisponível.
+
+A engenharia de plataforma faria a adesão com as permissões necessárias e verificaria pelo menos 30 horas de métricas nos últimos 14 dias para a janela padrão. Confirmar `CWAgent/mem_used_percent` com `InstanceId` no Linux. Revisar separadamente o ciclo completo de picos. Recomendações padrão não têm tarifa adicional. O monitoramento existente continua a ser cobrado. Falta de dados de memória ou picos pouco representativos impedem a mudança. Métricas aprimoradas de infraestrutura estão fora do escopo.
+
+A proposta de `m5.large` (2 vCPUs, 8 GiB) reduz à metade a capacidade da `m5.xlarge` (4 vCPUs, 16 GiB). É uma hipótese de teste, sem recomendação real emitida. Reproduzir cargas anonimizadas de pico no ambiente de testes existente, incluindo perda de uma zona. Verificar folga de CPU e memória, vazão de disco, rede, novas tentativas e tratamento de duplicidades. Rejeitar opções que descumpram a seção 12.
+
+Para servidores elegíveis com volumes EBS, verificar compatibilidade e capacidade, retirar um consumidor da fila após concluir o trabalho pendente, parar a instância, alterar o tipo e reiniciar em janela de manutenção. Confirmar a saúde e conciliar contagens de mensagens antes de avançar. Preservar ambas as zonas. Restaurar o tipo anterior se os limites forem violados. Só a mudança nas horas faturadas por tipo no Amazon EC2 existente economizaria USD 446.76/mês em quatro servidores. A mera aprovação de uma recomendação economiza USD 0.
+
+### Etapa 3 — Alterar a classe de armazenamento · semanas 4–5
+
+- **Nome da ferramenta** — Amazon Simple Storage Service (Amazon S3).
+- **Foco da ferramenta** — Adequar o custo de retenção à frequência de consulta dos registros.
+- **Descrição do caso de uso** — Manter conciliações históricas de fornecedores disponíveis para leitura imediata sem pagar a tarifa Standard em todos os lotes.
+
+O responsável pelo acervo verificaria histórico de acessos, retenção, bloqueios legais e inventário de objetos. Excluir arquivos ativos, versões não atuais e cópias de recuperação. Testar em um subprefixo aprovado a transição por Lifecycle para S3 Standard-IA aos 90 dias, sem regra de expiração. Revisar os objetos já elegíveis antes da ativação. Validar somas de verificação, descriptografia e tempo de leitura de amostras antes de ampliar para duas partições. Incluir o piloto no volume total movido.
+
+A Standard-IA abrange múltiplas zonas e permite acesso em milissegundos, com disponibilidade projetada menor (99.9% contra 99.99% da Standard). O mínimo faturável de 128 KB e a permanência mínima de 30 dias são compatíveis com objetos grandes e duradouros. Na base, a economia de armazenamento é de USD 150.73/mês antes de USD 2.57 em recuperação e acréscimo de GETs, ou USD 148.16/mês líquidos antes do trabalho compartilhado. A transição única custa USD 10.49.
+
+## 9. Análise de custo-benefício
+
+| Cenário-base, USD | Mensal | Anual |
+| --- | ---: | ---: |
+| Atual | 2450.68 | 29408.14 |
+| Otimizado, com revisão | 1935.76 | 23229.12 |
+| **Economia recorrente líquida** | **514.92** | **6179.02** |
+
+A economia bruta de USD 597.49/mês cai para USD 594.92 na AWS após os custos de leitura. O subtotal AWS projetado passa a USD 1855.76. Descontar USD 80.00 de revisão mensal uma única vez para as duas mudanças. Com USD 1610.49 iniciais incluindo trabalho, o retorno simples ocorre em 3.13 meses após a mudança. O primeiro ano completo custaria USD 24839.60 com implantação. A economia líquida acumulada em 36 meses poderia atingir USD 16926.58 com demanda e preços constantes.
+
+A [análise de sensibilidade](appendices/cost-model.pt-BR.md) varia de USD 208.45 a USD 815.60 líquidos por mês. Ela testa diferentes condições de elegibilidade e leitura. Os cálculos usam valores sem arredondamento intermediário. A faixa é ilustrativa e ainda pode haver prejuízo.
+
+## 10. Segurança, privacidade e conformidade
+
+Pelo modelo de responsabilidade compartilhada, a AWS protege a infraestrutura subjacente. A rede continua responsável por permissões, classificação de dados, comportamento das aplicações, atualizações do sistema operacional das instâncias e configurações. Separar a consulta de faturamento da autorização para mudanças. Exigir privilégio mínimo, autenticação multifator, aprovação por outro responsável, registros de auditoria, criptografia em trânsito e em repouso, acesso controlado às chaves e bloqueio de acesso público aos buckets. Manter identificadores e informações de saúde fora das etiquetas, dos registros usados na análise e dos dados de teste.
+
+Dados de saúde são sensíveis segundo a LGPD. Antes do piloto, o responsável por privacidade e a assessoria jurídica devem mapear fluxos, confirmar finalidade e base legal aplicável, minimizar campos e validar retenção, descarte, resposta a incidentes e eventuais transferências internacionais. Isolar do piloto registros pessoais imprevistos. Respeitar determinações de preservação. A região brasileira e a criptografia, por si sós, não asseguram conformidade.
+
+## 11. Riscos e mitigação
+
+| Sinal | Resposta e responsável |
+| --- | --- |
+| Fila atrasada ou estoque divergente | Operações interrompe a mudança, restaura a capacidade e confere os pedidos no registro de origem antes de reprocessar. |
+| Erro de leitura ou divergência na verificação | A equipe do acervo suspende transições, preserva evidências e segue os procedimentos de recuperação. Nunca excluir originais para reduzir gastos. |
+| Mais acessos ou maior exigência de disponibilidade | Desativar a regra para transições futuras. Objetos já movidos permanecem em IA. Orçar e aprovar cópia para Standard, incluindo recuperação, solicitações, versões e eventual saldo do prazo mínimo. |
+| Falta de etiquetas ou mudança de demanda | A área financeira suspende a atribuição de economia, concilia o inventário e recalcula com volumes e tarifas observados. |
+
+## 12. Indicadores de sucesso e monitoramento
+
+Os limites propostos orientariam a expansão. Qualquer falha de integridade ou de serviço prevalece sobre as metas financeiras.
+
+| Responsável e frequência | Critério de aceitação |
+| --- | --- |
+| Financeiro, semanal e depois mensal | Atribuir 100% dos gastos no escopo. A cada fechamento comparar custo observado mais trabalho de revisão com a configuração original recalculada para a mesma demanda. Exigir economia líquida positiva e retorno em até 12 meses. |
+| Plataforma, no teste de pico e a cada mudança | Sob pico e perda de zona, exigir CPU e memória abaixo de 75% cada no percentil 95, sem limitação de disco ou rede nem perda ou duplicação de atualizações. Observar por 24 horas antes de expandir. |
+| Operações de loja, continuamente | Alertar sobre erros no caixa e atraso de estoque acima de 5 minutos no percentil 95. Conferir disponibilidade mensal ≥ 99.95% e comparar custo por 1000 atualizações em períodos equivalentes. |
+| Acervo, a cada lote e mensalmente | Exigir que 100% das leituras amostradas confiram com as somas de verificação em até um dia útil. Investigar leituras em IA acima de 256 GB/mês na base e recalcular antes de ampliar. |
+| Responsável pela continuidade, antes da mudança e trimestralmente | Demonstrar recuperação em até 2 horas com perda de até 15 minutos de dados operacionais em exercício controlado. |
+
+## 13. Recomendações
+
+Começar com um par candidato e um subprefixo aprovado. Ampliar somente depois que os testes técnicos e um ciclo de faturamento fechado confirmarem a viabilidade. Se nenhum redimensionamento passar, o benefício isolado do armazenamento não atenderia ao prazo de retorno de 12 meses com o custo integral de implantação. Reavaliar o escopo. A cada trimestre, Financeiro e Engenharia devem rever em conjunto faixas de preço, padrões de acesso e previsões de pico e registrar cada mudança aceita uma única vez.
+
+## 14. Conclusão
+
+O cenário-base sustenta um piloto controlado. O tamanho dos servidores responde pela maior parte do benefício projetado, o que torna decisivo o teste de desempenho no pico. Só medições de gastos e níveis de serviço após uma mudança aprovada poderiam comprovar a estimativa.
+
+## 15. Anexos
+
+[Tarifas e quantidades](appendices/cost-model.csv) · [Cálculos, cenários e catálogos datados](appendices/cost-model.pt-BR.md)
+
+## 16. Referências
+
+Consulta em 2026-12-21. Fontes de preços e identificadores SKU constam nos anexos.
+
+- [AWS Well-Architected · Cost Optimization](https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html) · [FinOps Foundation](https://www.finops.org/framework/principles/)
+- [AWS Cost Explorer](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html) · [Cost allocation tags](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html) · [Pricing](https://aws.amazon.com/aws-cost-management/aws-cost-explorer/pricing/)
+- [AWS Compute Optimizer](https://docs.aws.amazon.com/compute-optimizer/latest/ug/requirements.html) · [Metrics](https://docs.aws.amazon.com/compute-optimizer/latest/ug/ec2-metrics-analyzed.html) · [Pricing](https://aws.amazon.com/compute-optimizer/pricing/)
+- [Amazon EC2 M5](https://aws.amazon.com/ec2/instance-types/m5/) · [Changing instance type](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/change-instance-type-of-ebs-backed-instance.html)
+- [Amazon S3 Lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html) · [Storage classes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html) · [Pricing](https://aws.amazon.com/s3/pricing/)
+- [AWS Budgets](https://aws.amazon.com/aws-cost-management/aws-budgets/) · [Savings Plans](https://aws.amazon.com/savingsplans/faqs/)
+- [AWS Shared Responsibility Model](https://aws.amazon.com/compliance/shared-responsibility-model/) · [LGPD, arts. 5, 6, 11, 16, 33, 46, 48](https://www2.camara.leg.br/legin/fed/lei/2018/lei-13709-14-agosto-2018-787077-normaatualizada-pl.html)
+
+## 17. Responsável pelo Projeto
+
+**Yuri Serrano** · [GitHub](https://github.com/yurijserrano)
