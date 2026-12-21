@@ -1,0 +1,13 @@
+period,item,unit,usd_per_unit,source,baseline_qty,conservative_qty,base_qty,favorable_qty
+monthly,m5.xlarge,instance-hour,0.306,GFJESH549VTK9EBY,5840,4380,2920,1460
+monthly,m5.large,instance-hour,0.153,EFW3QVTF33JCUCBP,0,1460,2920,4380
+monthly,standard,GB-month,0.0405,ZNX83R5ZU4NXKACG,16384,12288,8192,4096
+monthly,standard_ia,GB-month,0.0221,JX8EJ6EW8U55EW87,0,4096,8192,12288
+monthly,standard_get,request,0.00000056,BRDE588JVSNAD298,153600,22528,120832,145408
+monthly,standard_ia_get,request,0.000001,PWEY58GJNM5ZVREZ,0,131072,32768,8192
+monthly,standard_ia_retrieval,GB,0.01,7N7KDSTKCB8C5HJ9,0,1024,256,64
+monthly,cost_explorer_console,monthly-use,0,CE,0,1,1,1
+monthly,compute_optimizer_standard,instance-month,0,CO,0,8,8,8
+monthly,incremental_review,person-hour,40,LAB,0,2,2,2
+once,standard_ia_transition,request,0.00001,ES4365SQFYHRT5R7,0,524288,1048576,1572864
+once,implementation,person-hour,40,LAB,0,40,40,40
