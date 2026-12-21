@@ -50,13 +50,22 @@ The unrounded monthly sum yields USD 29408.14 per year. Compute accounts for abo
 
 ## 7. AWS Service Selection
 
-| Selected service | Decision supported | Speed, effort and trade-off |
-| --- | --- | --- |
-| AWS Cost Explorer | Who owns the cost and what changed? | Quick console review with valid tags. Billing lag prevents real-time control. |
-| AWS Compute Optimizer | Which workers warrant a smaller size test? | Existing metrics shorten analysis. Peak replay and failover testing require engineering time. |
-| Amazon S3 | Which batches can change class? | A narrow Lifecycle rule is simple to apply. Eligibility and read patterns need review first. |
+The three stages use different levers. The first two tools inform decisions. Only a change to billable capacity or storage changes the modeled AWS spend.
 
-**Alternatives considered.** AWS Budgets could notify owners of overruns, but a threshold alone would not explain the mix of usage. Savings Plans could lower eligible rates at the cost of a spending commitment before demand is understood. Revisit after resizing. Within S3, Intelligent-Tiering merits comparison for uncertain access because it automates placement for a monitoring fee. Predictable closed batches favor an explicit rule here. Avoid single-zone storage and asynchronous archives given the recovery and lookup requirements.
+| Role and option | Mechanism and cost | Operational trade-off and decision |
+| --- | --- | --- |
+| **1 · AWS Cost Explorer** · analysis | Daily console views at USD 0 help reconcile charges. No direct savings. | **Adopt.** Low setup effort with valid tags. Billing lag makes it unsuitable for live alerts. |
+| AWS Budgets · complementary control | Threshold monitoring and notifications are free. A third action-enabled budget would add USD 0.10/day after the first two free budgets. | **Defer.** Simple alerts could flag overspend once thresholds stabilize. They cannot explain the usage mix. Automated actions need safeguards for checkout. |
+| **2 · AWS Compute Optimizer** · recommendations | Standard analysis at USD 0 identifies candidates. A smaller instance would save USD 111.69 per full month. | **Adopt.** Peak replay and zone failure tests take engineering time. Keep On-Demand flexibility if capacity must be restored. |
+| Compute Savings Plans · pricing model | Lower eligible rates in exchange for a USD/hour commitment for 1 or 3 years. Unused commitments still cost money. | **Defer.** Size the commitment against stable hourly usage after resizing. Monthly totals cannot establish that floor or a discount. |
+| **3 · Amazon S3** · Lifecycle to S3 Standard-IA | Lower storage rate for eligible batches. Allow USD 10.49 once for transitions and USD 2.57/month in additional reads. | **Adopt for the pilot.** A narrow rule suits closed batches. Check minimum duration, read volume and availability before expansion. |
+| S3 Intelligent-Tiering · alternative class within Amazon S3 | Automated placement adds per-object monitoring. Its three instant tiers have no retrieval fees. | **Revisit with access history.** Less manual tuning, but the cost depends on which objects are read repeatedly. |
+
+**When could the storage choice change?** For the same 1048576 objects in São Paulo, a Lifecycle transition into either class costs USD 0.00001 per object. Intelligent-Tiering monitoring would cost `1048576 × 0.0025 / 1000 ≈ USD 2.62` per month. That almost matches the USD 2.57 in additional Standard-IA reads. Compare storage next.
+
+After 30 and 90 days without access, eligible objects move to Infrequent Access and Archive Instant Access respectively. Relative to Standard-IA at USD 0.0221/GB-month, Infrequent Access costs the same, Frequent Access adds USD 0.0184 and Archive Instant Access saves USD 0.0138 per GB-month. Intelligent-Tiering could win if deep inactivity offsets the frequent tier premium and the small fee difference. Aggregate GET counts cannot establish time in each tier. Keep asynchronous archives and single-zone storage outside this proposal.
+
+Regional comparison only, outside the CSV. The [São Paulo price list](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261214230727/sa-east-1/index.csv) identifies monitoring (`TMP2PFY8BCTKHVDQ`), transition (`6CMFWQ5MTPWE9CEG`), GET (`KN5M2KFZ66C3GWV3`) and the three tiers (`FV8B7M9MW6M3S9EQ`, `4KCK7UABT6NJNYAF`, `SAAHRFQRM7YXAM4W`).
 
 ## 8. Project Description and Implementation Roadmap
 
@@ -154,7 +163,7 @@ Consulted 2026-12-21. Pricing sources and SKU identifiers appear in the appendic
 - [AWS Compute Optimizer](https://docs.aws.amazon.com/compute-optimizer/latest/ug/requirements.html) · [Metrics](https://docs.aws.amazon.com/compute-optimizer/latest/ug/ec2-metrics-analyzed.html) · [Pricing](https://aws.amazon.com/compute-optimizer/pricing/)
 - [Amazon EC2 M5](https://aws.amazon.com/ec2/instance-types/m5/) · [Changing instance type](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/change-instance-type-of-ebs-backed-instance.html)
 - [Amazon S3 Lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html) · [Storage classes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html) · [Pricing](https://aws.amazon.com/s3/pricing/)
-- [AWS Budgets](https://aws.amazon.com/aws-cost-management/aws-budgets/) · [Savings Plans](https://aws.amazon.com/savingsplans/faqs/)
+- [AWS Budgets](https://aws.amazon.com/aws-cost-management/aws-budgets/) · [Savings Plans](https://aws.amazon.com/savingsplans/faqs/) · [AWS Budgets pricing](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/) · [S3 Intelligent-Tiering](https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html)
 - [AWS Shared Responsibility Model](https://aws.amazon.com/compliance/shared-responsibility-model/) · [LGPD, arts. 5, 6, 11, 16, 33, 46, 48](https://www2.camara.leg.br/legin/fed/lei/2018/lei-13709-14-agosto-2018-787077-normaatualizada-pl.html)
 
 ## 17. Project Owner

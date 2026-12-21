@@ -50,13 +50,22 @@ A soma mensal antes do arredondamento resulta em USD 29408.14 por ano. A computa
 
 ## 7. Seleção dos serviços AWS
 
-| Serviço selecionado | Decisão apoiada | Prazo, esforço e contrapartida |
-| --- | --- | --- |
-| AWS Cost Explorer | Quem responde pelo gasto e o que mudou? | Consulta rápida com etiquetas válidas. O atraso dos dados impede controle em tempo real. |
-| AWS Compute Optimizer | Quais servidores justificam testar um tamanho menor? | Métricas existentes agilizam a análise. Reproduzir picos e testar falhas exige trabalho de engenharia. |
-| Amazon S3 | Quais lotes podem mudar de classe? | Uma regra de Lifecycle restrita é simples de aplicar. Antes, é preciso revisar elegibilidade e leituras. |
+As três etapas têm funções distintas. As duas primeiras ferramentas orientam decisões. Apenas mudanças na capacidade ou no armazenamento faturado alteram o gasto AWS projetado.
 
-**Alternativas avaliadas.** AWS Budgets poderia avisar os responsáveis sobre excessos, mas um limite isolado não explicaria a composição do consumo. Savings Plans poderia reduzir tarifas elegíveis ao custo de um compromisso de gasto antes de conhecer a demanda. Reavaliar após o redimensionamento. No S3, vale comparar Intelligent-Tiering quando o acesso é incerto, pois automatiza a escolha de classe mediante tarifa de monitoramento. A previsibilidade dos lotes fechados favorece uma regra explícita. Evitar armazenamento em zona única e arquivos de acesso assíncrono pelas exigências de recuperação e consulta.
+| Papel e opção | Mecanismo e custo | Contrapartida operacional e decisão |
+| --- | --- | --- |
+| **1 · AWS Cost Explorer** · análise | Consultas diárias no console a USD 0 ajudam a conciliar gastos. Sem economia direta. | **Adotar.** Pouco esforço com etiquetas válidas. O atraso do faturamento impede alertas em tempo real. |
+| AWS Budgets · controle complementar | Monitoramento de limites e notificações são gratuitos. Um terceiro orçamento com ações custaria USD 0.10/dia após os dois primeiros gratuitos. | **Adiar.** Alertas simples podem sinalizar excessos após estabilizar os limites. Não explicam a composição do consumo. Ações automáticas exigem proteção dos caixas. |
+| **2 · AWS Compute Optimizer** · recomendações | A análise padrão a USD 0 identifica candidatas. Uma instância menor economizaria USD 111.69 por mês completo. | **Adotar.** Reproduzir picos e testar falhas de zona exige trabalho de engenharia. Manter a flexibilidade On-Demand para restaurar capacidade. |
+| Compute Savings Plans · modalidade de preço | Tarifas menores para uso elegível em troca de compromisso em USD/hora por 1 ou 3 anos. A parcela não utilizada continua a gerar custo. | **Adiar.** Dimensionar o compromisso pelo uso horário estável após o redimensionamento. Totais mensais não determinam esse piso nem o desconto. |
+| **3 · Amazon S3** · Lifecycle para S3 Standard-IA | Tarifa menor de armazenamento nos lotes elegíveis. Prever USD 10.49 de transição única e USD 2.57/mês de custo adicional de leitura. | **Adotar no piloto.** Uma regra restrita atende aos lotes fechados. Verificar prazo mínimo, leituras e disponibilidade antes de ampliar. |
+| S3 Intelligent-Tiering · classe alternativa do Amazon S3 | A movimentação automática acrescenta monitoramento por objeto. As três camadas de acesso imediato não cobram recuperação. | **Reavaliar com o histórico de acessos.** Exige menos ajustes manuais, mas o custo depende de quais objetos são lidos repetidamente. |
+
+**Quando a escolha de classe poderia mudar?** Para os mesmos 1048576 objetos em São Paulo, a transição por Lifecycle para qualquer das duas classes custa USD 0.00001 por objeto. O monitoramento da Intelligent-Tiering custaria `1048576 × 0.0025 / 1000 ≈ USD 2.62` por mês. O valor é próximo dos USD 2.57 adicionais de leitura na Standard-IA. Resta comparar o armazenamento.
+
+Após 30 e 90 dias sem acesso, objetos elegíveis passam, respectivamente, a Infrequent Access e Archive Instant Access. Em relação à Standard-IA a USD 0.0221/GB-mês, Infrequent Access custa o mesmo, Frequent Access acrescenta USD 0.0184 e Archive Instant Access economiza USD 0.0138 por GB-mês. A Intelligent-Tiering pode custar menos se a inatividade prolongada compensar o adicional da camada frequente e a pequena diferença de tarifas. O total de GETs não revela o tempo em cada camada. Manter fora da proposta arquivos de acesso assíncrono e armazenamento em zona única.
+
+Comparação regional à parte do CSV. O [catálogo de São Paulo](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261214230727/sa-east-1/index.csv) identifica monitoramento (`TMP2PFY8BCTKHVDQ`), transição (`6CMFWQ5MTPWE9CEG`), GET (`KN5M2KFZ66C3GWV3`) e as três camadas (`FV8B7M9MW6M3S9EQ`, `4KCK7UABT6NJNYAF`, `SAAHRFQRM7YXAM4W`).
 
 ## 8. Descrição do Projeto e Plano de Implementação
 
@@ -154,7 +163,7 @@ Consulta em 2026-12-21. Fontes de preços e identificadores SKU constam nos anex
 - [AWS Compute Optimizer](https://docs.aws.amazon.com/compute-optimizer/latest/ug/requirements.html) · [Metrics](https://docs.aws.amazon.com/compute-optimizer/latest/ug/ec2-metrics-analyzed.html) · [Pricing](https://aws.amazon.com/compute-optimizer/pricing/)
 - [Amazon EC2 M5](https://aws.amazon.com/ec2/instance-types/m5/) · [Changing instance type](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/change-instance-type-of-ebs-backed-instance.html)
 - [Amazon S3 Lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-transition-general-considerations.html) · [Storage classes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html) · [Pricing](https://aws.amazon.com/s3/pricing/)
-- [AWS Budgets](https://aws.amazon.com/aws-cost-management/aws-budgets/) · [Savings Plans](https://aws.amazon.com/savingsplans/faqs/)
+- [AWS Budgets](https://aws.amazon.com/aws-cost-management/aws-budgets/) · [Savings Plans](https://aws.amazon.com/savingsplans/faqs/) · [AWS Budgets pricing](https://aws.amazon.com/aws-cost-management/aws-budgets/pricing/) · [S3 Intelligent-Tiering](https://docs.aws.amazon.com/AmazonS3/latest/userguide/intelligent-tiering-overview.html)
 - [AWS Shared Responsibility Model](https://aws.amazon.com/compliance/shared-responsibility-model/) · [LGPD, arts. 5, 6, 11, 16, 33, 46, 48](https://www2.camara.leg.br/legin/fed/lei/2018/lei-13709-14-agosto-2018-787077-normaatualizada-pl.html)
 
 ## 17. Responsável pelo Projeto
