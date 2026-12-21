@@ -4,7 +4,7 @@
 
 | Project start date | Fictional company | Project owner | Document version |
 | --- | --- | --- | --- |
-| 2026-12-21 | Umbrella Corporation | Yuri Serrano | 1.0.0 |
+| 2026-12-21 | Umbrella Corporation | Yuri Serrano | 1.0.1 |
 
 [Português](implementation-report.pt-BR.md) · [Cost model](appendices/cost-model.md) · [Project](../README.md)
 
@@ -76,7 +76,7 @@ flowchart TB
 
 ## 7. AWS Service Selection
 
-The three stages use different levers. The first two tools inform decisions. Only a change to billable capacity or storage changes the modeled AWS spend.
+The first two stages use analysis and recommendations to guide decisions. Only a change to billable capacity or storage changes the modeled AWS spend.
 
 | Role and option | Mechanism and cost | Operational trade-off and decision |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ Platform engineering would opt in with appropriate permissions and check at leas
 
 The proposed `m5.large` (2 vCPUs, 8 GiB) halves the `m5.xlarge` capacity (4 vCPUs, 16 GiB). It is a test hypothesis, with no actual recommendation available. Replay anonymized peak loads on existing test capacity, including loss of one zone. Check processor and memory headroom, disk throughput, network, retries and duplicate handling. Reject any option that fails section 12.
 
-For eligible EBS-backed workers, check type compatibility and capacity, drain one queue consumer, stop it, change type and restart in a maintenance window. Confirm health and reconcile message counts before the next worker. Preserve both zones. Restore the former type if limits fail. Only the actual change in existing Amazon EC2 hours would save USD 446.76/month on four workers. Approval of a recommendation alone saves USD 0.
+For eligible EBS-backed workers, check type compatibility and capacity, drain one queue consumer, stop it, change type and restart in a maintenance window. Confirm health and reconcile message counts before the next worker. Preserve both zones. Restore the former type if limits fail. The USD 446.76/month saving depends on billing the four workers at the new Amazon EC2 instance rate. Approval of a recommendation alone saves USD 0.
 
 ### Stage 3 — Change storage class · weeks 4–5
 
@@ -243,7 +243,7 @@ The base case supports a controlled pilot. Worker sizing contributes most of the
 
 ## 16. References
 
-Consulted 2026-12-21. Pricing sources and SKU identifiers appear in the appendices.
+Consulted 2026-12-21. The financial appendix identifies the model rates and SKUs. Section 7 lists the additional comparison SKUs.
 
 - [AWS Well-Architected · Cost Optimization](https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html) · [FinOps Foundation](https://www.finops.org/framework/principles/)
 - [AWS Cost Explorer](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html) · [Cost allocation tags](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html) · [Pricing](https://aws.amazon.com/aws-cost-management/aws-cost-explorer/pricing/)

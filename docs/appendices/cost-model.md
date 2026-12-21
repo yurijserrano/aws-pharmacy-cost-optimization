@@ -1,10 +1,10 @@
-# Cost model · 1.0.0
+# Cost model · 1.0.1
 
 [Report](../implementation-report.md) · [CSV inputs](cost-model.csv) · [Português](cost-model.pt-BR.md)
 
 ## Reproduce the estimate
 
-The [CSV](cost-model.csv) is the single source for rates and quantities. Import with comma delimiters and decimal points. Column D holds USD per unit. Columns F through I represent the current, conservative, base and favorable cases. Each scenario replaces the current case independently. Quantities and labor rates are hypothetical. All tables use USD, decimal points and no thousands separators for direct comparison.
+The [CSV](cost-model.csv) is the single source for rates and quantities in the three scenarios. Import with comma delimiters and decimal points. Column D holds USD per unit. Columns F through I represent the current, conservative, base and favorable cases. Each scenario replaces the current case independently. Quantities and labor rates are hypothetical. All tables use USD, decimal points and no thousands separators for direct comparison.
 
 1. In a blank cell calculate `B = SUMPRODUCT($D$2:$D$11,F2:F11)` for the monthly baseline. Replace F with G, H or I for optimized monthly cost `M`. Use `K = SUMPRODUCT($D$12:$D$13,H12:H13)` for base setup, changing H for other cases.
 2. Gross monthly savings `G` compare only rows 2–5 before and after. Additional monthly cost `A` is the change in rows 6–11, including the credit for displaced Standard GETs. Net `N = G − A = B − M`. Reduction is `100 × N / B`. Only row 11 is non-AWS recurring spend.
@@ -54,7 +54,7 @@ The planned USD 1610.49 covers implementation. The following exposures are separ
 | --- | ---: | ---: |
 | Standard-IA retrieval | 8192 × 0.01 | 81.92 |
 | COPY to Standard | 1048576 × 0.000007 | 7.34 |
-| **Partial subtotal** | | **89.26** |
+| **Estimated subtotal** | | **89.26** |
 
 This subtotal excludes verification, retries and duplicate storage. With versioning enabled, copying to the same key retains the previous version as noncurrent and billable. A separate key also creates overlap. Check holds and verify the new copy before any authorized cleanup. Early removal or overwrite can incur the remaining 30-day minimum. Check actual version lifetimes to avoid counting the same days twice. Returning to Standard also reverses the class savings for future months.
 

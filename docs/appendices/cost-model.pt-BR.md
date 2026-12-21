@@ -1,10 +1,10 @@
-# Modelo de custos · 1.0.0
+# Modelo de custos · 1.0.1
 
 [Relatório](../implementation-report.pt-BR.md) · [Dados em CSV](cost-model.csv) · [English](cost-model.md)
 
 ## Como reproduzir a estimativa
 
-O [CSV](cost-model.csv) é a fonte única de tarifas e quantidades. Importe com vírgula como delimitador e ponto decimal. A coluna D traz USD por unidade. As colunas F a I representam os cenários atual, conservador, base e favorável. Cada cenário substitui o atual de forma independente. Quantidades e custos de trabalho são hipotéticos. Para facilitar a conferência, as tabelas usam USD, ponto decimal e nenhum separador de milhar.
+O [CSV](cost-model.csv) é a fonte única das tarifas e quantidades dos três cenários. Importe com vírgula como delimitador e ponto decimal. A coluna D traz USD por unidade. As colunas F a I representam os cenários atual, conservador, base e favorável. Cada cenário substitui o atual de forma independente. Quantidades e custos de trabalho são hipotéticos. Para facilitar a conferência, as tabelas usam USD, ponto decimal e nenhum separador de milhar.
 
 1. Em uma célula vazia, calcule `B = SOMARPRODUTO($D$2:$D$11;F2:F11)` para o custo mensal atual. Troque F por G, H ou I para obter o custo mensal otimizado `M`. Use `K = SOMARPRODUTO($D$12:$D$13;H12:H13)` para a implantação no cenário-base, trocando H nos demais.
 2. A economia bruta mensal `G` compara apenas as linhas 2–5 antes e depois. O adicional mensal `A` é a variação das linhas 6–11, descontando os GETs que saem da Standard. Economia líquida `N = G − A = B − M`. Redução de `100 × N / B`. Apenas a linha 11 representa custo recorrente fora da AWS.
@@ -54,11 +54,11 @@ Os USD 1610.49 previstos cobrem a implantação. As exposições a seguir ficam 
 | --- | ---: | ---: |
 | Recuperação da Standard-IA | 8192 × 0.01 | 81.92 |
 | COPY para Standard | 1048576 × 0.000007 | 7.34 |
-| **Subtotal parcial** | | **89.26** |
+| **Subtotal estimado** | | **89.26** |
 
 O subtotal exclui verificação, novas tentativas e armazenamento duplicado. Com versionamento ativo, copiar para a mesma chave mantém a versão anterior como não atual e faturável. Outra chave também cria sobreposição. Conferir bloqueios legais e validar a nova cópia antes de qualquer limpeza autorizada. Remoção ou sobrescrita antecipada pode gerar cobrança pelo saldo do mínimo de 30 dias. Conferir o tempo de retenção de cada versão para evitar contar os mesmos dias duas vezes. O retorno à Standard também elimina a economia de classe nos meses seguintes.
 
-Em ambas as mudanças, considerar trabalho adicional a USD 40 por hora de trabalho conforme LAB. Horas, capacidade temporária, duração da sobreposição e interrupção das operações são incertas. Dimensionar e orçar esses itens na data do incidente. USD 89.26 não representa teto nem orçamento completo de recuperação.
+Em ambas as mudanças, considerar trabalho adicional a USD 40 por hora conforme LAB. Horas, capacidade temporária, duração da sobreposição e interrupção das operações são incertas. Dimensionar e orçar esses itens na data do incidente. USD 89.26 não representa teto nem orçamento completo de recuperação.
 
 Fontes consultadas em 2026-12-21. Usar o SKU de COPY para Standard em São Paulo `EFD42GHQBGKAPBHU` no catálogo regional acima e a tarifa de recuperação do CSV. Consultar [cobrança de CopyObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CopyObject.html), [versionamento](https://docs.aws.amazon.com/AmazonS3/latest/userguide/versioning-workflows.html), [mínimos de armazenamento](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html) e [mudança de tipo de instância](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/change-instance-type-of-ebs-backed-instance.html).
 

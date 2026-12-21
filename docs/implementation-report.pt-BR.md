@@ -4,7 +4,7 @@
 
 | Data de início | Empresa fictícia | Responsável pelo projeto | Versão do documento |
 | --- | --- | --- | --- |
-| 2026-12-21 | Umbrella Corporation | Yuri Serrano | 1.0.0 |
+| 2026-12-21 | Umbrella Corporation | Yuri Serrano | 1.0.1 |
 
 [English](implementation-report.md) · [Modelo de custos](appendices/cost-model.pt-BR.md) · [Projeto](../README.pt-BR.md)
 
@@ -76,7 +76,7 @@ flowchart TB
 
 ## 7. Seleção dos serviços AWS
 
-As três etapas têm funções distintas. As duas primeiras ferramentas orientam decisões. Apenas mudanças na capacidade ou no armazenamento faturado alteram o gasto AWS projetado.
+As duas primeiras etapas usam ferramentas de análise e recomendação. Apenas mudanças na capacidade ou no armazenamento faturado alteram o gasto AWS projetado.
 
 | Papel e opção | Mecanismo e custo | Contrapartida operacional e decisão |
 | --- | --- | --- |
@@ -139,11 +139,11 @@ Filtrar custos diários sem combinação de tarifas entre contas (*Unblended cos
 - **Foco da ferramenta** — Avaliar o risco de desempenho das recomendações e validar o tamanho dos servidores.
 - **Descrição do caso de uso** — Testar se a conciliação de estoque termina em máquinas menores mesmo com outro servidor indisponível.
 
-A engenharia de plataforma faria a adesão com as permissões necessárias e verificaria pelo menos 30 horas de métricas nos últimos 14 dias para a janela padrão. Confirmar `CWAgent/mem_used_percent` com `InstanceId` no Linux. Revisar separadamente o ciclo completo de picos. Recomendações padrão não têm tarifa adicional. O monitoramento existente continua a ser cobrado. Falta de dados de memória ou picos pouco representativos impedem a mudança. Métricas aprimoradas de infraestrutura estão fora do escopo.
+A equipe de plataforma habilitaria o AWS Compute Optimizer com as permissões necessárias e verificaria pelo menos 30 horas de métricas nos últimos 14 dias para a janela padrão. Confirmar `CWAgent/mem_used_percent` com `InstanceId` no Linux. Revisar separadamente o ciclo completo de picos. Recomendações padrão não têm tarifa adicional. O monitoramento existente continua a ser cobrado. Falta de dados de memória ou picos pouco representativos impedem a mudança. Métricas aprimoradas de infraestrutura estão fora do escopo.
 
 A proposta de `m5.large` (2 vCPUs, 8 GiB) reduz à metade a capacidade da `m5.xlarge` (4 vCPUs, 16 GiB). É uma hipótese de teste, sem recomendação real emitida. Reproduzir cargas anonimizadas de pico no ambiente de testes existente, incluindo perda de uma zona. Verificar folga de CPU e memória, vazão de disco, rede, novas tentativas e tratamento de duplicidades. Rejeitar opções que descumpram a seção 12.
 
-Para servidores elegíveis com volumes EBS, verificar compatibilidade e capacidade, retirar um consumidor da fila após concluir o trabalho pendente, parar a instância, alterar o tipo e reiniciar em janela de manutenção. Confirmar a saúde e conciliar contagens de mensagens antes de avançar. Preservar ambas as zonas. Restaurar o tipo anterior se os limites forem violados. Só a mudança nas horas faturadas por tipo no Amazon EC2 existente economizaria USD 446.76/mês em quatro servidores. A mera aprovação de uma recomendação economiza USD 0.
+Para servidores elegíveis com volumes EBS, verificar compatibilidade e capacidade, retirar um consumidor da fila após concluir o trabalho pendente, parar a instância, alterar o tipo e reiniciar em janela de manutenção. Verificar o funcionamento da instância e conciliar as contagens de mensagens antes de avançar. Preservar ambas as zonas. Restaurar o tipo anterior se os limites forem violados. A economia de USD 446.76/mês depende de que as horas dos quatro servidores sejam faturadas pelo novo tipo de instância do Amazon EC2. A mera aprovação de uma recomendação economiza USD 0.
 
 ### Etapa 3 — Alterar a classe de armazenamento · semanas 4–5
 
@@ -200,9 +200,9 @@ Uma coincidência excepcional é menos provável que uma mudança de demanda. Pe
 
 | ID · componente e exposição | Inicial | Responsável e prevenção | Gatilho e resposta | Residual |
 | --- | --- | --- | --- | --- |
-| R01 · EC2. Reduzir a capacidade à metade pode esgotar a memória. | M × A → A | Plataforma testa cada servidor sob carga. | CPU ou memória ≥ 75% no percentil 95. Drenar o servidor e restaurar o tipo. | B × A → M |
+| R01 · EC2. Reduzir a capacidade à metade pode esgotar a memória. | M × A → A | Plataforma testa cada servidor sob carga. | CPU ou memória ≥ 75% no percentil 95. Concluir tarefas pendentes e restaurar o tipo. | B × A → M |
 | R02 · Zonas de disponibilidade. Uma promoção coincide com a perda de zona. | B × A → M | Continuidade testa o pico em uma zona antes da mudança. | Limitação nos servidores remanescentes. Suspender a mudança e recompor capacidade na zona disponível. | B × A → M |
-| R03 · Fila de estoque. Novas tentativas atrasam a reposição. | M × A → A | Operações de loja monitora a idade das mensagens e confere pedidos. | Atraso acima de 5 minutos no percentil 95. Restaurar consumidores e conferir o registro antes de reprocessar. | B × M → B |
+| R03 · Fila de estoque. Novas tentativas atrasam a reposição. | M × A → A | A equipe de operações de loja monitora a idade das mensagens e confere pedidos. | Atraso acima de 5 minutos no percentil 95. Restaurar consumidores e conferir o registro antes de reprocessar. | B × M → B |
 | R04 · Integridade no S3. Um lote copiado falha na validação. | B × A → M | Equipe do acervo preserva originais e verifica a integridade. | Qualquer divergência. Suspender mudanças, preservar evidências e recuperar de fonte verificada. | B × M → B |
 | R05 · Leituras no S3. Auditorias se concentram em lotes antigos. | M × M → M | Financeiro revisa leituras por prefixo todo mês. | Leituras em IA acima de 256 GB/mês na base. Pausar expansão e comparar classes novamente. | M × B → B |
 | R06 · Disponibilidade do S3. Uma consulta não admite novas tentativas. | B × A → M | Equipe do acervo exclui fluxos urgentes e testa acessos. | Falha de leitura ou prazo menor. Suspender transições, repetir a leitura e planejar retorno verificado à Standard quando houver acesso. | B × M → B |
@@ -243,7 +243,7 @@ O cenário-base sustenta um piloto controlado. O tamanho dos servidores responde
 
 ## 16. Referências
 
-Consulta em 2026-12-21. Fontes de preços e identificadores SKU constam nos anexos.
+Consulta em 2026-12-21. O anexo financeiro documenta as tarifas e os identificadores SKU do modelo. A seção 7 identifica os SKUs adicionais da comparação.
 
 - [AWS Well-Architected · Cost Optimization](https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html) · [FinOps Foundation](https://www.finops.org/framework/principles/)
 - [AWS Cost Explorer](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html) · [Cost allocation tags](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html) · [Pricing](https://aws.amazon.com/aws-cost-management/aws-cost-explorer/pricing/)
