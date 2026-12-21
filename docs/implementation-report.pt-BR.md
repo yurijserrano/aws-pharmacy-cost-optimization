@@ -192,12 +192,30 @@ Dados de saúde são sensíveis segundo a LGPD. Antes do piloto, o responsável 
 
 ## 11. Riscos e mitigação
 
-| Sinal | Resposta e responsável |
-| --- | --- |
-| Fila atrasada ou estoque divergente | Operações interrompe a mudança, restaura a capacidade e confere os pedidos no registro de origem antes de reprocessar. |
-| Erro de leitura ou divergência na verificação | A equipe do acervo suspende transições, preserva evidências e segue os procedimentos de recuperação. Nunca excluir originais para reduzir gastos. |
-| Mais acessos ou maior exigência de disponibilidade | Desativar a regra para transições futuras. Objetos já movidos permanecem em IA. Orçar e aprovar cópia para Standard, incluindo recuperação, solicitações, versões e eventual saldo do prazo mínimo. |
-| Falta de etiquetas ou mudança de demanda | A área financeira suspende a atribuição de economia, concilia o inventário e recalcula com volumes e tarifas observados. |
+### Matriz de riscos
+
+Avaliar probabilidade (P) e impacto (I) antes e depois dos controles. Baixo (B) = 1, médio (M) = 2, alto (A) = 3. Produto de 1–2 indica risco baixo, 3–4 médio e 6–9 alto. Cada célula mostra `P × I → nível`. São avaliações do piloto proposto, sem frequências históricas.
+
+Uma coincidência excepcional é menos provável que uma mudança de demanda. Perda de registros ou paralisação das operações têm impacto alto. Atrasos recuperáveis ou gastos extras em geral têm impacto médio. O risco residual pressupõe controles eficazes. Um lote menor limita a exposição mesmo quando não altera a probabilidade do evento.
+
+| ID · componente e exposição | Inicial | Responsável e prevenção | Gatilho e resposta | Residual |
+| --- | --- | --- | --- | --- |
+| R01 · EC2. Reduzir a capacidade à metade pode esgotar a memória. | M × A → A | Plataforma testa cada servidor sob carga. | CPU ou memória ≥ 75% no percentil 95. Drenar o servidor e restaurar o tipo. | B × A → M |
+| R02 · Zonas de disponibilidade. Uma promoção coincide com a perda de zona. | B × A → M | Continuidade testa o pico em uma zona antes da mudança. | Limitação nos servidores remanescentes. Suspender a mudança e recompor capacidade na zona disponível. | B × A → M |
+| R03 · Fila de estoque. Novas tentativas atrasam a reposição. | M × A → A | Operações de loja monitora a idade das mensagens e confere pedidos. | Atraso acima de 5 minutos no percentil 95. Restaurar consumidores e conferir o registro antes de reprocessar. | B × M → B |
+| R04 · Integridade no S3. Um lote copiado falha na validação. | B × A → M | Equipe do acervo preserva originais e verifica a integridade. | Qualquer divergência. Suspender mudanças, preservar evidências e recuperar de fonte verificada. | B × M → B |
+| R05 · Leituras no S3. Auditorias se concentram em lotes antigos. | M × M → M | Financeiro revisa leituras por prefixo todo mês. | Leituras em IA acima de 256 GB/mês na base. Pausar expansão e comparar classes novamente. | M × B → B |
+| R06 · Disponibilidade do S3. Uma consulta não admite novas tentativas. | B × A → M | Equipe do acervo exclui fluxos urgentes e testa acessos. | Falha de leitura ou prazo menor. Suspender transições, repetir a leitura e planejar retorno verificado à Standard quando houver acesso. | B × M → B |
+| R07 · Faturamento. Etiquetas ausentes distorcem a economia. | M × M → M | Financeiro cruza inventário e consumo faturado. | Cobertura abaixo de 100%. Suspender atribuição e refazer a base. | B × M → B |
+| R08 · Retenção. Um prefixo inclui registros restritos. | M × A → A | Responsável por privacidade confere restrições e elegibilidade com o gestor do acervo. | Classificação incerta ou bloqueio legal. Isolar lote, preservar versões e consultar o jurídico. | B × A → M |
+| R09 · Reversão. Cópias ou sobreposição excedem a previsão de contingência. | M × M → M | Plataforma orça um lote pequeno com versões retidas. | Necessidade de cópias ou capacidade extra. Restaurar primeiro o serviço essencial e recalcular o restante. | B × M → B |
+| R10 · Viabilidade. Mudanças de volume ou preço comprometem o retorno. | M × M → M | Financeiro revisa demanda e preços AWS trimestralmente. | Retorno acima de 12 meses ou economia líquida nula ou negativa. Pausar expansão e refazer projeções com demanda comparável. | M × B → B |
+
+R02 permanece médio porque um teste bem-sucedido não assegura capacidade durante uma indisponibilidade real. R01, R02 e R08 exigem revisão explícita dos responsáveis antes da expansão. Falhas de serviço ou integridade interrompem o piloto independentemente da classificação.
+
+### Exposição financeira da reversão
+
+A previsão inicial de USD 1610.49 cobre o trabalho planejado. Reverter a mudança de armazenamento da base poderia acrescentar USD 89.26 só em recuperação e solicitações COPY. Restaurar os quatro servidores, por sua vez, eliminaria USD 446.76 de economia por mês completo. Consultar o [cálculo de contingência](appendices/cost-model.pt-BR.md) antes de autorizar a expansão. Esses itens não são deduções recorrentes no modelo aprovado.
 
 ## 12. Indicadores de sucesso e monitoramento
 

@@ -17,7 +17,7 @@ Consulta em 2026-12-21. South America (São Paulo), `sa-east-1`, USD. Os dois ar
 - [AmazonEC2 · 20261219005551](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/20261219005551/sa-east-1/index.csv) (204 MB). Linux, locação compartilhada, Used, sem software pré-instalado, `RunInstances`. Sem compromissos ou créditos. O nome do endpoint identifica o servidor de distribuição. A região do produto é São Paulo.
 - [AmazonS3 · 20261214230727](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261214230727/sa-east-1/index.csv) · [Regras de cobrança](https://aws.amazon.com/s3/pricing/). Buckets de uso geral. Supõe-se que o uso total aplicável da Standard permaneça na primeira faixa de 51200 GB. Selecione `S3-SIATransition` para Lifecycle. Aqui, GB equivale a 2³⁰ bytes.
 - [CE](https://aws.amazon.com/aws-cost-management/aws-cost-explorer/pricing/) · [Console](https://docs.aws.amazon.com/cost-management/latest/userguide/ce-what-is.html) · [CO](https://aws.amazon.com/compute-optimizer/pricing/). Consultas diárias padrão no console e recomendações padrão têm custo incremental zero. Sem visões de faturamento personalizadas, dados horários, chamadas de API ou métricas aprimoradas de infraestrutura. Mantém-se o monitoramento existente. Recalcule antes de ampliar os recursos.
-- LAB é uma premissa interna de USD 40 por hora de trabalho, incluindo encargos. A implantação prevê 8 horas para alocação, 20 para testes e redimensionamento e 12 para revisão e transição dos dados. Duas horas adicionais por mês cobrem conciliação e revisão. Valide com a empresa antes de aprovar o orçamento.
+- LAB é uma premissa interna de USD 40 por hora de trabalho, incluindo overhead (encargos e custos indiretos). A implantação prevê 8 horas para alocação, 20 para testes e redimensionamento e 12 para revisão e transição dos dados. Duas horas adicionais por mês cobrem conciliação e revisão. Valide com a empresa antes de aprovar o orçamento.
 
 ## Cálculo do cenário-base
 
@@ -41,6 +41,26 @@ Consulta em 2026-12-21. South America (São Paulo), `sa-east-1`, USD. Os dois ar
 `A = 32768 × (0.000001 − 0.00000056) + 256 × 0.01 + 2 × 40 = 82.57441792`
 
 `N = 597.4928 − 82.57441792 = 514.91838208`
+
+## Apenas para contingência · custos de reversão
+
+Os USD 1610.49 previstos cobrem a implantação. As exposições a seguir ficam separadas desse valor e dos três cenários do CSV. Não se presume probabilidade de reversão nem reserva de contingência.
+
+**EC2.** Em janela de manutenção, concluir o trabalho pendente, parar, restaurar o tipo anterior e reiniciar um servidor por vez. Quatro servidores de volta à `m5.xlarge` por um mês completo eliminariam `4 × 730 × (0.306 − 0.153) = USD 446.76` de economia frente à proposta. A perda de economia dura enquanto o tamanho maior estiver em uso. O cálculo não inclui tarifa separada de redimensionamento. Capacidade adicional, interrupção e tempo de engenharia dependem da janela de recuperação e da folga disponível.
+
+**S3.** Suspender transições futuras e excluir da regra as chaves restauradas. Desativar a regra mantém em Standard-IA os objetos já movidos. Considerar a cópia de todos os 8192 GB para Standard na mesma região após pelo menos 30 dias em IA, com um `CopyObject` bem-sucedido por objeto de 8 MiB. A origem gera cobrança por recuperação e o destino determina o preço da solicitação. Não se pressupõe GET separado pelo cliente.
+
+| Possível custo pontual | Cálculo | USD |
+| --- | ---: | ---: |
+| Recuperação da Standard-IA | 8192 × 0.01 | 81.92 |
+| COPY para Standard | 1048576 × 0.000007 | 7.34 |
+| **Subtotal parcial** | | **89.26** |
+
+O subtotal exclui verificação, novas tentativas e armazenamento duplicado. Com versionamento ativo, copiar para a mesma chave mantém a versão anterior como não atual e faturável. Outra chave também cria sobreposição. Conferir bloqueios legais e validar a nova cópia antes de qualquer limpeza autorizada. Remoção ou sobrescrita antecipada pode gerar cobrança pelo saldo do mínimo de 30 dias. Conferir o tempo de retenção de cada versão para evitar contar os mesmos dias duas vezes. O retorno à Standard também elimina a economia de classe nos meses seguintes.
+
+Em ambas as mudanças, considerar trabalho adicional a USD 40 por hora de trabalho conforme LAB. Horas, capacidade temporária, duração da sobreposição e interrupção das operações são incertas. Dimensionar e orçar esses itens na data do incidente. USD 89.26 não representa teto nem orçamento completo de recuperação.
+
+Fontes consultadas em 2026-12-21. Usar o SKU de COPY para Standard em São Paulo `EFD42GHQBGKAPBHU` no catálogo regional acima e a tarifa de recuperação do CSV. Consultar [cobrança de CopyObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CopyObject.html), [versionamento](https://docs.aws.amazon.com/AmazonS3/latest/userguide/versioning-workflows.html), [mínimos de armazenamento](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html) e [mudança de tipo de instância](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/change-instance-type-of-ebs-backed-instance.html).
 
 ## Sensibilidade e limites
 

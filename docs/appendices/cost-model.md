@@ -42,6 +42,26 @@ Consulted 2026-12-21. South America (São Paulo), `sa-east-1`, USD. The two AWS 
 
 `N = 597.4928 − 82.57441792 = 514.91838208`
 
+## Contingency only · rollback costs
+
+The planned USD 1610.49 covers implementation. The following exposures are separate from setup and the three CSV scenarios. No probability or contingency reserve is assumed.
+
+**EC2.** Drain, stop, restore the former type and restart one worker at a time in a maintenance window. Four workers back on `m5.xlarge` for a full month would give up `4 × 730 × (0.306 − 0.153) = USD 446.76` versus the proposal. This is lost savings while the larger size runs. There is no separate resize fee in this calculation. Additional capacity, interruption and engineering time depend on the recovery window and available headroom.
+
+**S3.** Stop future transitions and exclude restored keys from the rule. Disabling the rule leaves existing objects in Standard-IA. Assume a same-region copy of all 8192 GB to Standard after at least 30 days in IA, with one successful `CopyObject` per 8 MiB object. The source incurs retrieval and the destination determines request pricing. No separate client GET is assumed.
+
+| Potential one-time charge | Calculation | USD |
+| --- | ---: | ---: |
+| Standard-IA retrieval | 8192 × 0.01 | 81.92 |
+| COPY to Standard | 1048576 × 0.000007 | 7.34 |
+| **Partial subtotal** | | **89.26** |
+
+This subtotal excludes verification, retries and duplicate storage. With versioning enabled, copying to the same key retains the previous version as noncurrent and billable. A separate key also creates overlap. Check holds and verify the new copy before any authorized cleanup. Early removal or overwrite can incur the remaining 30-day minimum. Check actual version lifetimes to avoid counting the same days twice. Returning to Standard also reverses the class savings for future months.
+
+For either change, value extra labor at USD 40 per person-hour under LAB. Hours, temporary capacity, overlap duration and business interruption are unknown. Scope and price those items at the incident date. USD 89.26 is neither a ceiling nor a complete recovery budget.
+
+Sources checked 2026-12-21. Use São Paulo Standard COPY SKU `EFD42GHQBGKAPBHU` in the regional catalog above and the CSV rate for retrieval. See [CopyObject charges](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CopyObject.html), [versioning](https://docs.aws.amazon.com/AmazonS3/latest/userguide/versioning-workflows.html), [storage minima](https://docs.aws.amazon.com/AmazonS3/latest/userguide/storage-class-intro.html) and [instance type changes](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/change-instance-type-of-ebs-backed-instance.html).
+
 ## Sensitivity and limits
 
 Each case preserves 8 × 730 instance-hours (8760 hours per year per worker), 16384 GB and 153600 whole-object reads per month. Each 8 MiB object takes one GET, so 128 GETs retrieve 1 GB. One transition per eligible object occurs once. Total reads include test samples. The cohort is closed, with no new writes, listing jobs, replication changes or early deletions. Reads stay within the region on a path with no incremental network charge. Recalculate if routing, egress, encryption requests, versions or retention change.

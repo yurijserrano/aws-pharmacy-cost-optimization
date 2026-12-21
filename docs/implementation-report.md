@@ -192,12 +192,30 @@ Health data are sensitive under Brazil’s LGPD. Before any pilot, the privacy l
 
 ## 11. Risks and Mitigation
 
-| Signal | Response and owner |
-| --- | --- |
-| Queue lag or inconsistent stock | Operations stops rollout, restores capacity and reconciles orders against the source ledger before replay. |
-| Failed read or checksum mismatch | Records team freezes transitions, preserves evidence and follows recovery procedures. Never delete originals to reduce spend. |
-| Higher access or stricter availability needs | Disable the rule for future transitions. Existing objects stay in IA. Price and approve a copy back to Standard, including retrieval, requests, versions and any remaining minimum duration. |
-| Missing tags or changing demand | Finance suspends savings attribution, reconciles inventory and recalculates with actual volumes and rates. |
+### Risk matrix
+
+Score probability (P) and impact (I) before and after controls. Low (L) = 1, medium (M) = 2, high (H) = 3. A product of 1–2 is low, 3–4 medium and 6–9 high. Each cell shows `P × I → level`. These are judgments about the proposed pilot, with no historical frequencies.
+
+An exceptional coincidence is less likely than a shift in demand. Lost records or stalled operations carry high impact. Recoverable delays or extra spend generally carry medium impact. The residual score assumes the controls pass. A smaller batch limits exposure even when it cannot change event probability.
+
+| ID · component and exposure | Initial | Owner and prevention | Trigger and response | Residual |
+| --- | --- | --- | --- | --- |
+| R01 · EC2. Halving capacity may exhaust memory. | M × H → H | Platform tests individual workers under load. | p95 CPU or memory ≥ 75%. Drain the worker and restore its type. | L × H → M |
+| R02 · Availability Zones. A promotion coincides with zone loss. | L × H → M | Continuity tests peak traffic on one zone before rollout. | Surviving workers throttle. Halt rollout and restore capacity in the available zone. | L × H → M |
+| R03 · Inventory queue. Retries delay replenishment. | M × H → H | Store operations monitors message age and reconciles order counts. | p95 delay above 5 minutes. Restore consumers and check the ledger before replay. | L × M → L |
+| R04 · S3 integrity. A copied batch fails validation. | L × H → M | Records team retains originals and verifies checksums. | Any mismatch. Freeze changes, preserve evidence and recover from a verified source. | L × M → L |
+| R05 · S3 reads. Audits concentrate on older batches. | M × M → M | Finance reviews prefix reads each month. | IA reads exceed 256 GB/month in the base case. Pause expansion and compare classes again. | M × L → L |
+| R06 · S3 availability. A lookup cannot tolerate retries. | L × H → M | Records team excludes urgent workflows and tests access. | Read failure or tighter deadline. Stop transitions, retry and plan a verified return to Standard when accessible. | L × M → L |
+| R07 · Billing. Missing tags distort savings. | M × M → M | Finance matches inventory against billed usage. | Coverage below 100%. Suspend attribution and rebuild the baseline. | L × M → L |
+| R08 · Retention. A prefix includes restricted records. | M × H → H | Privacy lead checks holds and eligibility with the records owner. | Unclear classification or hold. Isolate the batch, preserve versions and seek legal review. | L × H → M |
+| R09 · Rollback. Copies or overlap exceed the contingency estimate. | M × M → M | Platform prices a small batch including retained versions. | Extra copies or capacity needed. Restore essential service first, then reprice remaining work. | L × M → L |
+| R10 · Business case. Volume or rate changes erode payback. | M × M → M | Finance reviews demand and AWS prices quarterly. | Payback exceeds 12 months or net savings vanish. Pause expansion and reforecast at comparable demand. | M × L → L |
+
+R02 stays medium because a successful drill cannot ensure capacity during an actual outage. R01, R02 and R08 require explicit owner review before expansion. A failed service or integrity check stops the pilot regardless of score.
+
+### Rollback exposure
+
+The USD 1610.49 setup allowance covers planned work. Reversing the base storage change could add USD 89.26 for retrieval and COPY requests alone. Restoring all four workers would separately forgo USD 446.76 per full month. See the [contingency calculation](appendices/cost-model.md) before authorizing expansion. Neither item is a recurring deduction in the approved model.
 
 ## 12. Success Metrics and Monitoring
 
