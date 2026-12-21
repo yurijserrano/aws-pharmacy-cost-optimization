@@ -48,6 +48,32 @@ All operational figures, limits and costs of labor are planning assumptions. Pub
 
 The unrounded monthly sum yields USD 29408.14 per year. Compute accounts for about 73% of the selected baseline, so validate worker capacity first. This subset excludes checkout, databases, disks, recovery infrastructure and other unchanged costs. Its reduction percentage cannot be applied to the entire AWS bill.
 
+### Current and proposed architecture
+
+Hypothetical base case. Gray marks unchanged operations, blue the assets under review and green the proposed changes. Dashed arrows indicate analysis only. In this illustration each eligible pair spans both zones. The document collection is separate from the sales path.
+
+```mermaid
+flowchart TB
+    stores["80 pharmacies"] --> sales["Transaction system<br/>Outside scope"]
+    sales --> queue["Durable queue<br/>Asynchronous inventory updates"]
+    queue --> ec2["EC2 workers · 2 zones<br/>4 m5.xlarge per zone"]
+    ec2 -->|Resize 4 workers| target["EC2 proposal · per zone<br/>2 m5.xlarge + 2 m5.large"]
+    co["AWS Compute Optimizer<br/>Sizing advice"] -.-> target
+    s3["Historical records today<br/>16384 GB in S3 Standard"] -->|Lifecycle| tier["S3 proposal<br/>8192 GB in Standard<br/>8192 GB in Standard-IA"]
+    ce["AWS Cost Explorer<br/>Billing analysis"] -.-> ec2
+    ce -.-> s3
+    target --> guard["Preserve both zones, checkout and recovery targets"]
+    tier --> guard
+    classDef existing fill:#e0efff,stroke:#2563a6,color:#112e51
+    classDef proposal fill:#d5f5e8,stroke:#047857,color:#073d30
+    classDef advice fill:#f3e8ff,stroke:#8051ad,color:#45206b,stroke-dasharray:5 3
+    classDef fixed fill:#f1f5f9,stroke:#64748b,color:#243548
+    class stores,sales,guard,queue fixed
+    class ec2,s3 existing
+    class target,tier proposal
+    class ce,co advice
+```
+
 ## 7. AWS Service Selection
 
 The three stages use different levers. The first two tools inform decisions. Only a change to billable capacity or storage changes the modeled AWS spend.
@@ -70,6 +96,32 @@ Regional comparison only, outside the CSV. The [São Paulo price list](https://p
 ## 8. Project Description and Implementation Roadmap
 
 Proceed in sequence. The suggested weeks assume existing telemetry and approvals. Extend observation through a representative promotion and month-end if either is missing.
+
+```mermaid
+flowchart TD
+    a["1 · AWS Cost Explorer<br/>Allocate and reconcile baseline costs"] --> b["2 · AWS Compute Optimizer<br/>Select and test at peak"]
+    b --> c{"Peak and zone<br/>tests pass?"}
+    c -->|No| stop["Reject resize<br/>Reassess scope and payback"]
+    c -->|Yes| d["Approve a rolling resize<br/>Check health after each change"]
+    d --> e["3 · Amazon S3<br/>Classify records and check retention"]
+    e --> f{"Eligible for<br/>Standard-IA?"}
+    f -->|No| hold["Keep Standard<br/>Revise forecast"]
+    f -->|Yes| g["Pilot one subprefix<br/>Verify reads after transition"]
+    g --> h{"Service and<br/>savings targets<br/>met at close?"}
+    hold --> h
+    h -->|No| rollback["Pause, restore if needed<br/>and reassess costs"]
+    h -->|Yes| review["Expand approved changes<br/>Monitor spend and service monthly"]
+    classDef stage fill:#e0efff,stroke:#2563a6,color:#112e51
+    classDef gate fill:#fff4cf,stroke:#aa6909,color:#503400
+    classDef pause fill:#ffe4e6,stroke:#b83c56,color:#65172c
+    classDef proceed fill:#d5f5e8,stroke:#047857,color:#073d30
+    class a,b,e stage
+    class c,f,h gate
+    class stop,hold,rollback pause
+    class d,g,review proceed
+```
+
+Stop immediately on a service or integrity failure. Only financial reconciliation waits for billing close.
 
 ### Stage 1 — Allocate spend · week 1
 
@@ -112,6 +164,23 @@ Standard-IA spans multiple zones and offers millisecond access, with lower desig
 | **Net recurring savings** | **514.92** | **6179.02** |
 
 Gross savings of USD 597.49/month fall to USD 594.92 in AWS savings after read costs. The modeled AWS subtotal becomes USD 1855.76. Deduct USD 80.00 for monthly review once across both changes. With USD 1610.49 upfront including labor, simple payback is 3.13 months after cutover. The first full year would cost USD 24839.60 including setup. Cumulative net savings over 36 months could reach USD 16926.58 at fixed demand and prices.
+
+```mermaid
+flowchart TB
+    base["Current monthly cost<br/>USD 2450.68"] --> cuts["Reductions<br/>− 446.76 · EC2 resizing<br/>− 150.73 · S3 storage"]
+    base --> add["Added costs<br/>+ 2.57 · Retrieval and GETs<br/>+ 80.00 · Review labor"]
+    cuts --> cost["Proposed monthly cost<br/>USD 1935.76"]
+    add --> cost
+    cost --> net["Estimated net savings<br/>USD 514.92 · 21.01%"]
+    classDef total fill:#e0efff,stroke:#2563a6,color:#112e51
+    classDef saving fill:#d5f5e8,stroke:#047857,color:#073d30
+    classDef extra fill:#fff0d6,stroke:#ad5c00,color:#593000
+    classDef result fill:#164e63,stroke:#0891b2,color:#ffffff,stroke-width:2px
+    class base,cost total
+    class cuts saving
+    class add extra
+    class net result
+```
 
 The [sensitivity analysis](appendices/cost-model.md) ranges from USD 208.45 to USD 815.60 net per month. It tests different eligibility and read patterns. Figures use unrounded inputs. The range is illustrative and losses remain possible.
 

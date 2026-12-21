@@ -19,6 +19,25 @@ Can a chain of 80 pharmacies reduce AWS spending while keeping checkout availabl
 
 The estimate covers only the selected workloads. It uses public `sa-east-1` rates consulted on 2026-12-21 and assumes stable demand. Actual eligibility depends on peak load, recovery tests and document access. If no worker can be resized, the full investment would fail the first-year payback target.
 
+**How the monthly savings add up** · Base case in USD, excluding setup.
+
+```mermaid
+flowchart TB
+    base["Current monthly cost<br/>USD 2450.68"] --> cuts["Reductions<br/>− 446.76 · EC2 resizing<br/>− 150.73 · S3 storage"]
+    base --> add["Added costs<br/>+ 2.57 · Retrieval and GETs<br/>+ 80.00 · Review labor"]
+    cuts --> cost["Proposed monthly cost<br/>USD 1935.76"]
+    add --> cost
+    cost --> net["Estimated net savings<br/>USD 514.92 · 21.01%"]
+    classDef total fill:#e0efff,stroke:#2563a6,color:#112e51
+    classDef saving fill:#d5f5e8,stroke:#047857,color:#073d30
+    classDef extra fill:#fff0d6,stroke:#ad5c00,color:#593000
+    classDef result fill:#164e63,stroke:#0891b2,color:#ffffff,stroke-width:2px
+    class base,cost total
+    class cuts saving
+    class add extra
+    class net result
+```
+
 ## Three decisions
 
 1. **AWS Cost Explorer** — Attribute spending to each workload and reconcile it before counting savings.

@@ -48,6 +48,32 @@ Todos os dados operacionais, limites e custos de trabalho são premissas de plan
 
 A soma mensal antes do arredondamento resulta em USD 29408.14 por ano. A computação responde por cerca de 73% da base selecionada, por isso a capacidade dos servidores deve ser validada primeiro. Esse recorte exclui caixas, bancos de dados, discos, infraestrutura de recuperação e outros custos constantes. Seu percentual de redução não pode ser aplicado à fatura AWS inteira.
 
+### Arquitetura atual e proposta
+
+Cenário-base hipotético. O cinza indica operações preservadas, o azul identifica os recursos em análise e o verde mostra as mudanças propostas. Setas tracejadas representam apenas análise. Nesta ilustração, cada par elegível abrange as duas zonas. O acervo documental é separado do fluxo de vendas.
+
+```mermaid
+flowchart TB
+    stores["80 farmácias"] --> sales["Sistema transacional<br/>Fora do escopo"]
+    sales --> queue["Fila persistente<br/>Atualizações assíncronas de estoque"]
+    queue --> ec2["Servidores EC2 · 2 zonas<br/>4 m5.xlarge por zona"]
+    ec2 -->|Redimensionar 4| target["Proposta EC2 · por zona<br/>2 m5.xlarge + 2 m5.large"]
+    co["AWS Compute Optimizer<br/>Recomendações de capacidade"] -.-> target
+    s3["Acervo histórico atual<br/>16384 GB em S3 Standard"] -->|Lifecycle| tier["Proposta S3<br/>8192 GB em Standard<br/>8192 GB em Standard-IA"]
+    ce["AWS Cost Explorer<br/>Análise de gastos"] -.-> ec2
+    ce -.-> s3
+    target --> guard["Preservar as duas zonas, os caixas e as metas de recuperação"]
+    tier --> guard
+    classDef existing fill:#e0efff,stroke:#2563a6,color:#112e51
+    classDef proposal fill:#d5f5e8,stroke:#047857,color:#073d30
+    classDef advice fill:#f3e8ff,stroke:#8051ad,color:#45206b,stroke-dasharray:5 3
+    classDef fixed fill:#f1f5f9,stroke:#64748b,color:#243548
+    class stores,sales,guard,queue fixed
+    class ec2,s3 existing
+    class target,tier proposal
+    class ce,co advice
+```
+
 ## 7. Seleção dos serviços AWS
 
 As três etapas têm funções distintas. As duas primeiras ferramentas orientam decisões. Apenas mudanças na capacidade ou no armazenamento faturado alteram o gasto AWS projetado.
@@ -70,6 +96,32 @@ Comparação regional à parte do CSV. O [catálogo de São Paulo](https://prici
 ## 8. Descrição do Projeto e Plano de Implementação
 
 Avançar em sequência. As semanas sugeridas pressupõem telemetria e aprovações existentes. Estender a observação até cobrir uma promoção representativa e um fechamento mensal se faltar algum deles.
+
+```mermaid
+flowchart TD
+    a["1 · AWS Cost Explorer<br/>Alocar e conciliar gastos"] --> b["2 · AWS Compute Optimizer<br/>Selecionar e testar no pico"]
+    b --> c{"Pico e falha de<br/>zona tolerados?"}
+    c -->|Não| stop["Rejeitar redução<br/>Reavaliar escopo e retorno"]
+    c -->|Sim| d["Aprovar redução gradual<br/>Checar cada servidor"]
+    d --> e["3 · Amazon S3<br/>Classificar acervo e verificar retenção"]
+    e --> f{"Elegível para<br/>Standard-IA?"}
+    f -->|Não| hold["Manter Standard<br/>Revisar projeção"]
+    f -->|Sim| g["Testar um subprefixo<br/>Ler após a transição"]
+    g --> h{"Serviço e economia<br/>validados no<br/>fechamento?"}
+    hold --> h
+    h -->|Não| rollback["Pausar, reverter se necessário<br/>e reavaliar custos"]
+    h -->|Sim| review["Ampliar mudanças aprovadas<br/>Monitorar serviço e gastos"]
+    classDef stage fill:#e0efff,stroke:#2563a6,color:#112e51
+    classDef gate fill:#fff4cf,stroke:#aa6909,color:#503400
+    classDef pause fill:#ffe4e6,stroke:#b83c56,color:#65172c
+    classDef proceed fill:#d5f5e8,stroke:#047857,color:#073d30
+    class a,b,e stage
+    class c,f,h gate
+    class stop,hold,rollback pause
+    class d,g,review proceed
+```
+
+Interromper imediatamente se houver falha de serviço ou integridade. Aguardar o fechamento apenas para a conciliação financeira.
 
 ### Etapa 1 — Alocar gastos · semana 1
 
@@ -112,6 +164,23 @@ A Standard-IA abrange múltiplas zonas e permite acesso em milissegundos, com di
 | **Economia recorrente líquida** | **514.92** | **6179.02** |
 
 A economia bruta de USD 597.49/mês cai para USD 594.92 na AWS após os custos de leitura. O subtotal AWS projetado passa a USD 1855.76. Descontar USD 80.00 de revisão mensal uma única vez para as duas mudanças. Com USD 1610.49 iniciais incluindo trabalho, o retorno simples ocorre em 3.13 meses após a mudança. O primeiro ano completo custaria USD 24839.60 com implantação. A economia líquida acumulada em 36 meses poderia atingir USD 16926.58 com demanda e preços constantes.
+
+```mermaid
+flowchart TB
+    base["Custo mensal atual<br/>USD 2450.68"] --> cuts["Reduções<br/>− 446.76 · Ajuste EC2<br/>− 150.73 · Espaço no S3"]
+    base --> add["Acréscimos<br/>+ 2.57 · Leitura e GETs<br/>+ 80.00 · Revisão mensal"]
+    cuts --> cost["Custo mensal proposto<br/>USD 1935.76"]
+    add --> cost
+    cost --> net["Economia líquida estimada<br/>USD 514.92 · 21.01%"]
+    classDef total fill:#e0efff,stroke:#2563a6,color:#112e51
+    classDef saving fill:#d5f5e8,stroke:#047857,color:#073d30
+    classDef extra fill:#fff0d6,stroke:#ad5c00,color:#593000
+    classDef result fill:#164e63,stroke:#0891b2,color:#ffffff,stroke-width:2px
+    class base,cost total
+    class cuts saving
+    class add extra
+    class net result
+```
 
 A [análise de sensibilidade](appendices/cost-model.pt-BR.md) varia de USD 208.45 a USD 815.60 líquidos por mês. Ela testa diferentes condições de elegibilidade e leitura. Os cálculos usam valores sem arredondamento intermediário. A faixa é ilustrativa e ainda pode haver prejuízo.
 

@@ -19,6 +19,25 @@ Uma rede de 80 farmácias pode reduzir gastos na AWS mantendo os caixas disponí
 
 A estimativa cobre apenas as cargas selecionadas. Usa tarifas públicas de `sa-east-1` consultadas em 2026-12-21 e pressupõe demanda estável. A elegibilidade depende dos picos, dos testes de recuperação e do acesso aos documentos. Se nenhum servidor puder ser redimensionado, o investimento integral não se pagaria no primeiro ano.
 
+**Como se chega à economia mensal** · Cenário-base em USD, sem o custo inicial.
+
+```mermaid
+flowchart TB
+    base["Custo mensal atual<br/>USD 2450.68"] --> cuts["Reduções<br/>− 446.76 · Ajuste EC2<br/>− 150.73 · Espaço no S3"]
+    base --> add["Acréscimos<br/>+ 2.57 · Leitura e GETs<br/>+ 80.00 · Revisão mensal"]
+    cuts --> cost["Custo mensal proposto<br/>USD 1935.76"]
+    add --> cost
+    cost --> net["Economia líquida estimada<br/>USD 514.92 · 21.01%"]
+    classDef total fill:#e0efff,stroke:#2563a6,color:#112e51
+    classDef saving fill:#d5f5e8,stroke:#047857,color:#073d30
+    classDef extra fill:#fff0d6,stroke:#ad5c00,color:#593000
+    classDef result fill:#164e63,stroke:#0891b2,color:#ffffff,stroke-width:2px
+    class base,cost total
+    class cuts saving
+    class add extra
+    class net result
+```
+
 ## Três decisões
 
 1. **AWS Cost Explorer** — Atribuir gastos a cada carga e conciliar os valores antes de contabilizar a economia.
